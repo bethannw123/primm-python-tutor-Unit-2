@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PRIMM Python Tutor</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    
+import { useState, useEffect, useRef } from "react";
+
+const PHASES = ["predict","run","investigate","modify","make"];
+const phaseInfo = {
+  predict:     { label:"Predict",     color:"#534AB7", bg:"#EEEDFE", border:"#AFA9EC" },
+  run:         { label:"Run",         color:"#0F6E56", bg:"#E1F5EE", border:"#5DCAA5" },
+  investigate: { label:"Investigate", color:"#185FA5", bg:"#E6F1FB", border:"#85B7EB" },
+  modify:      { label:"Modify",      color:"#854F0B", bg:"#FAEEDA", border:"#EF9F27" },
+  make:        { label:"Make",        color:"#993C1D", bg:"#FAECE7", border:"#F0997B" },
+};
+
+const CONCEPTS = [
+  {
+    id:"c1", title:"Concept 1: Creating and printing a variable",
+    problems:[
+      {
+        id:"p1a", phase_start:"predict",
+        code:`name = "Alex"\nprint(name)`,
+        predict:{
+          question:"What do you think this code will print when it runs?",
+          options:['Alex','"Alex"',"name","Error"],
+          answer:0,
+          hint:"When you print a variable, Python displays its value — not the variable name and not the quotes.",
+          retry:{
+            intro:"Let's try a parallel example — same idea, different variable:",
+            code:`color = "blue"\nprint(color)`,
+            question:"What will print(color) output?",
+            options:['color','"blue"',"blue","Error"],
+            answer:2,
+            explanation:"print(color) shows the value stored in color, which is blue — no quotes in the output."
+          }
+        },
+        run:{
+          steps:[
+            { line:`name = "Alex"`, delay:600, result:null, commentary:'name is created and stores the string "Alex".' },
+            { line:`print(name)`,   delay:800, result:"Alex", is_error:false, commentary:'Python looks up name, finds "Alex", and prints it.' }
+          ],
+          output:"Alex", is_error:false,
+          explanation:'Python stored Alex in a variable called name. print(name) looks up the value and displays it. The quotes are syntax — they are never printed.'
+        },
+        investigate:{
+          questions:[
+            {
+              q:"What is the name of the variable in this code?",
+              options:["Alex","name","print",'"Alex"'], answer:1,
+              hint:"The variable name is always on the left side of the = sign.",
+              retry:{ intro:"Same concept, new code:", code:`city = "Atlanta"\nprint(city)`, question:"What is the variable name here?", options:[{label:"Atlanta",correct:false,feedback:"Atlanta is the value stored in the variable, not the variable name."},{label:"city",correct:true},{label:"print",correct:false,feedback:"print is a built-in function, not a variable name."},{label:"string",correct:false,feedback:"string is a data type, not a variable name here."}], explanation:"Variable name is always on the LEFT of the = sign." }
+            },
+            {
+              q:'What data type is the value "Alex"?',
+              options:["int","float","str","bool"], answer:2,
+              hint:'Text enclosed in quotes is always a string (str) in Python.',
+              retry:{ intro:"What about this?", code:`score = "95"\nprint(score)`, question:'What data type is "95" here?', options:["int","float","str","bool"], answer:2, explanation:'Even though 95 looks like a number, the quotes make it a str.' }
+            },
+            {
+              q:"What symbol assigns a value to a variable?",
+              options:["==","->","=",":"], answer:2,
+              hint:"Single = stores a value. Double == compares two values.",
+              retry:{ intro:"Look at this line:", code:`age = 17`, question:"What does the = do here?", options:["Compares age to 17","Stores 17 in age","Prints 17","Creates a function"], answer:1, explanation:"Single = always means 'store this value in this variable'." }
+            }
+          ]
+        },
+        modify:{
+          prompt:"Change the code so it stores a different name instead of Alex and prints it.",
+          options:[
+            { label:'name = "Jordan"\nprint(name)', correct:true },
+            { label:'name == "Jordan"\nprint(name)', correct:false, feedback:'== compares — it does not store. Use a single = to assign.' },
+            { label:'Name = "Jordan"\nprint(name)', correct:false, feedback:'Python is case-sensitive. Name ≠ name — print(name) would cause a NameError.' },
+            { label:'name = Jordan\nprint(name)', correct:false, feedback:'Without quotes, Python looks for a variable called Jordan. Text must be in quotes.' }
+          ],
+          explanation:"Assign a new string value with = and quotes. Everything else stays the same.",
+          retry:{
+            intro:"Parallel version — which line correctly stores the number 42 in a variable called answer?",
+            options:[
+              { label:'answer = 42', correct:true },
+              { label:'answer == 42', correct:false, feedback:'== compares — it does not store. Use single =.' },
+              { label:'"answer" = 42', correct:false, feedback:'Variable names must not be in quotes.' },
+              { label:'42 = answer', correct:false, feedback:'Variable on the LEFT of =, value on the RIGHT.' }
+            ],
+            explanation:"Variable on the left, value on the right, single = to assign."
+          }
+        },
+        make:{
+          prompt:"Write code that creates a variable called city, stores any city name, then prints it.",
+          options:[
+            { label:'city = "Atlanta"\nprint(city)', correct:true },
+            { label:'city = Atlanta\nprint(city)', correct:false, feedback:'Atlanta is text — it needs quotes. Without them Python looks for a variable named Atlanta.' },
+            { label:'city == "Atlanta"\nprint(city)', correct:false, feedback:'Use single = for assignment. == is only for comparison.' },
+            { label:'"Atlanta" = city\nprint(city)', correct:false, feedback:'Variable goes on the LEFT of =, value on the RIGHT.' }
+          ],
+          explanation:'city = "Atlanta" creates a variable and stores text. print(city) displays its value.',
+          retry:{
+            intro:"Good try! Now: store the number 100 in a variable called points and print it.",
+            options:[
+              { label:'points = 100\nprint(points)', correct:true },
+              { label:'points = "100"\nprint(points)', correct:false, feedback:'100 is a number (int) — no quotes needed.' },
+              { label:'print(points)\npoints = 100', correct:false, feedback:'You must assign the variable before you print it.' },
+              { label:'100 = points\nprint(points)', correct:false, feedback:'Variable on the left, value on the right.' }
+            ],
+            explanation:"points = 100 stores the integer. print(points) displays it. Same pattern, different data."
+          }
+        }
+      },
+      {
+        id:"p1b", phase_start:"investigate",
+        code:`score = 95\ngrade = "A"\nprint(score)\nprint(grade)`,
+        investigate:{
+          questions:[
+            {
+              q:"How many variables are created?",
+              options:["1","2","3","4"], answer:1,
+              hint:"Count the lines that use = to store a value.",
+              retry:{ intro:"How many variables here?", code:`x = 10\ny = 20\nz = 30`, question:"How many variables are created?", options:["1","2","3","4"], answer:2, explanation:"Each line with = creates one new variable." }
+            },
+            {
+              q:"What data type is score?",
+              options:["str","float","int","bool"], answer:2,
+              hint:"95 has no decimal and no quotes — it's a whole number (int).",
+              retry:{ intro:"What about this?", code:`count = 7`, question:"What data type is count?", options:["str","float","int","bool"], answer:2, explanation:"A whole number without quotes is always int." }
+            },
+            {
+              q:"What will the second print display?",
+              options:["grade",'"A"',"A","95"], answer:2,
+              hint:"print() shows the stored value — not the variable name, not the quotes.",
+              retry:{ intro:"Predict this output:", code:`subject = "Math"\nprint(subject)`, question:"What prints?", options:['"Math"',"subject","Math","Error"], answer:2, explanation:"The value stored is Math — Python doesn't print the quotes." }
+            }
+          ]
+        },
+        modify:{
+          prompt:"Which modification correctly changes the score to 87 and the grade to B?",
+          options:[
+            { label:'score = 87\ngrade = "B"', correct:true },
+            { label:'score = "87"\ngrade = "B"', correct:false, feedback:'87 is a number — storing it as a string means you can\'t do math with it.' },
+            { label:'score = 87\ngrade = B', correct:false, feedback:'B is text and needs quotes. Without them Python looks for a variable called B.' },
+            { label:'Score = 87\ngrade = "B"', correct:false, feedback:'Python is case-sensitive. Score ≠ score — print(score) would cause a NameError.' }
+          ],
+          explanation:"Numbers (int) go without quotes. Text (str) always needs quotes.",
+          retry:{
+            intro:"Parallel — which correctly stores a float temperature and a string city?",
+            options:[
+              { label:'temp = 98.6\ncity = "Atlanta"', correct:true },
+              { label:'temp = "98.6"\ncity = "Atlanta"', correct:false, feedback:'98.6 is a decimal number (float) — no quotes.' },
+              { label:'temp = 98.6\ncity = Atlanta', correct:false, feedback:'City names are text — they need quotes.' },
+              { label:'Temp = 98.6\ncity = "Atlanta"', correct:false, feedback:'Keep names lowercase — Temp and temp are different variables.' }
+            ],
+            explanation:"Floats use decimals without quotes. Strings always use quotes."
+          }
+        },
+        make:{
+          prompt:"Create two variables: age (a number) and favorite_color (text). Print both.",
+          options:[
+            { label:'age = 17\nfavorite_color = "blue"\nprint(age)\nprint(favorite_color)', correct:true },
+            { label:'age = "17"\nfavorite_color = "blue"\nprint(age)\nprint(favorite_color)', correct:false, feedback:'Age should be an int (no quotes) so you can do math with it.' },
+            { label:'age = 17\nfavorite_color = blue\nprint(age)\nprint(favorite_color)', correct:false, feedback:'Color names are text — they need quotes.' },
+            { label:'age = 17\nfavorite-color = "blue"\nprint(age)\nprint(favorite_color)', correct:false, feedback:'Hyphens are invalid in variable names. Use underscore: favorite_color.' }
+          ],
+          explanation:"int for numbers, str (with quotes) for text. Use underscores in multi-word names.",
+          retry:{
+            intro:"Try: create is_enrolled (boolean True) and gpa (float 3.9). Print both.",
+            options:[
+              { label:'is_enrolled = True\ngpa = 3.9\nprint(is_enrolled)\nprint(gpa)', correct:true },
+              { label:'is_enrolled = "True"\ngpa = 3.9\nprint(is_enrolled)\nprint(gpa)', correct:false, feedback:'"True" in quotes is a string, not a boolean. Remove the quotes.' },
+              { label:'is_enrolled = True\ngpa = "3.9"\nprint(is_enrolled)\nprint(gpa)', correct:false, feedback:'3.9 is a float — no quotes.' },
+              { label:'is_enrolled = true\ngpa = 3.9\nprint(is_enrolled)\nprint(gpa)', correct:false, feedback:'Python booleans are capitalized: True, not true.' }
+            ],
+            explanation:"Booleans: True/False (capitalized, no quotes). Floats: decimals without quotes."
+          }
+        }
+      }
+    ]
+  },
+  {
+    id:"c2", title:"Concept 2: Type errors and conversion",
+    problems:[
+      {
+        id:"p2a", phase_start:"predict",
+        code:`age_text = "17"\nprint(age_text + 1)`,
+        predict:{
+          question:"What do you think happens when this code runs?",
+          options:["18","171","TypeError — can't add string and int","171 as a string"],
+          answer:2,
+          hint:'"17" is text, not a number — even though it looks like one. Python can\'t add a string and an int.',
+          retry:{
+            intro:"Parallel prediction:",
+            code:`score = "95"\nprint(score * 2)`,
+            question:"What happens here?",
+            options:["190","9595","TypeError","95"],
+            answer:1,
+            explanation:'Multiplying a string by 2 repeats it: "9595". Different from numeric multiplication!'
+          }
+        },
+        run:{
+          steps:[
+            { line:`age_text = "17"`, delay:600, result:null, commentary:'age_text stores the string "17" — looks like a number but it\'s text.' },
+            { line:`print(age_text + 1)`, delay:900, result:`TypeError: can only concatenate str (not "int") to str`, is_error:true, commentary:"Python tries to add str + int — not allowed. TypeError is raised." }
+          ],
+          output:`TypeError: can only concatenate str (not "int") to str`,
+          is_error:true,
+          explanation:'Python is strict about types. "17" is a string — arithmetic is not allowed on it. Fix it using int(age_text) to convert the string "17" to the number 17 first.'
+        },
+        investigate:{
+          questions:[
+            {
+              q:'What data type is age_text = "17"?',
+              options:["int","float","str","bool"], answer:2,
+              hint:"Quotes always mean string — even when the content looks like a number.",
+              retry:{ intro:"What about this?", code:`n = "100"`, question:"What type is n?", options:["int","float","str","bool"], answer:2, explanation:"Quotes = string, always." }
+            },
+            {
+              q:"Which function converts a string to an integer?",
+              options:["str()","float()","int()","convert()"], answer:2,
+              hint:"int() is the conversion function for whole numbers.",
+              retry:{ intro:"Which converts '3.14' to a decimal number?", code:`x = "3.14"`, question:"Which function converts x to a float?", options:["str()","float()","int()","num()"], answer:1, explanation:"float() converts to decimal numbers." }
+            }
+          ]
+        },
+        modify:{
+          prompt:"Fix the code so it correctly converts the string and adds 1.",
+          options:[
+            { label:'age_text = "17"\nprint(int(age_text) + 1)', correct:true },
+            { label:'age_text = "17"\nprint(float(age_text) + 1)', correct:false, feedback:'Works but gives 18.0. int() is cleaner when you want a whole number.' },
+            { label:'age_text = 17\nprint(age_text + 1)', correct:false, feedback:'Works, but the exercise asks you to fix it using int() conversion on the string.' },
+            { label:'age_text = "17"\nprint(age_text + "1")', correct:false, feedback:'That concatenates strings: "171" — not numeric addition.' }
+          ],
+          explanation:'int(age_text) converts "17" to 17. Then 17 + 1 = 18. Always convert before doing math on string input.',
+          retry:{
+            intro:"Parallel fix — which version correctly fixes this type error?",
+            code:`price = "9"\nprint(price + 5)`,
+            options:[
+              { label:'price = "9"\nprint(int(price) + 5)', correct:true },
+              { label:'price = "9"\nprint(price + "5")', correct:false, feedback:'That concatenates strings: "95". You need numeric addition.' },
+              { label:'price = 9\nprint(price + "5")', correct:false, feedback:'price is now int but "5" is still a string — still a TypeError.' },
+              { label:'price = "9"\nprint(price)', correct:false, feedback:'That just prints the string — it doesn\'t fix the addition.' }
+            ],
+            explanation:"Wrap the string variable in int() before the arithmetic operation."
+          }
+        },
+        make:{
+          prompt:'year = "2008" is a string. Write code that converts it to int and calculates age by subtracting from 2025.',
+          options:[
+            { label:'year = "2008"\nage = 2025 - int(year)\nprint(age)', correct:true },
+            { label:'year = "2008"\nage = 2025 - year\nprint(age)', correct:false, feedback:"Can't subtract a string from a number. Use int(year) to convert first." },
+            { label:'year = "2008"\nage = 2025 - float(year)\nprint(age)', correct:false, feedback:'Works but gives 17.0. int() is better since age is a whole number.' },
+            { label:'year = 2008\nage = 2025 - year\nprint(age)', correct:false, feedback:'Works numerically, but the scenario says year is a string — practice the int() conversion.' }
+          ],
+          explanation:'int(year) turns "2008" into 2008. Then 2025 − 2008 = 17. Always convert string input before math.',
+          retry:{
+            intro:'Try this: hours = "8". Calculate total minutes (hours × 60) after converting.',
+            options:[
+              { label:'hours = "8"\nminutes = int(hours) * 60\nprint(minutes)', correct:true },
+              { label:'hours = "8"\nminutes = hours * 60\nprint(minutes)', correct:false, feedback:'"8" * 60 repeats the string 60 times. Convert first.' },
+              { label:'hours = "8"\nminutes = float(hours) * 60\nprint(minutes)', correct:false, feedback:'Gives 480.0 — works but int() is cleaner for whole numbers.' },
+              { label:'hours = 8\nminutes = hours * 60\nprint(minutes)', correct:false, feedback:'Works but the scenario asks you to practice converting a string variable.' }
+            ],
+            explanation:"int(hours) converts \"8\" to 8. Then 8 × 60 = 480."
+          }
+        }
+      }
+    ]
+  },
+  {
+    id:"c3", title:"Concept 3: Naming conventions", badge:"Variables & Data Types",
+    problems:[
+      {
+        id:"p3a", phase_start:"investigate",
+        code:`first_name = "Marcus"\nlast_name = "Williams"\nfull_name = first_name + " " + last_name\nprint(full_name)`,
+        investigate:{
+          questions:[
+            {
+              q:"What naming style do these variables use?",
+              options:["camelCase","PascalCase","snake_case","kebab-case"], answer:2,
+              hint:"Lowercase letters with underscores between words — that's snake_case, Python's convention.",
+              retry:{ intro:"Which of these is written in correct snake_case?", code:``, question:"Which is correct snake_case?", options:["firstName","FirstName","first_name","first-name"], answer:2, explanation:"snake_case: all lowercase, underscores between words." }
+            },
+            {
+              q:"What will print(full_name) display?",
+              options:["first_name last_name","MarcusWilliams","Marcus Williams","Marcus+Williams"], answer:2,
+              hint:'The " " adds a space between the two names when they are joined.',
+              retry:{ intro:"Predict the output:", code:`a = "Hello"\nb = "World"\nprint(a + " " + b)`, question:"What prints?", options:["ab","Hello World","HelloWorld","Hello+World"], answer:1, explanation:'The " " between a and b inserts a space in the joined string.' }
+            }
+          ]
+        },
+        modify:{
+          prompt:"Which variable name follows Python naming conventions correctly?",
+          options:[
+            { label:'student_id = 4892', correct:true },
+            { label:'student-id = 4892', correct:false, feedback:'Hyphens are invalid. Python reads - as subtraction. Use an underscore.' },
+            { label:'StudentID = 4892', correct:false, feedback:'PascalCase is for class names by convention. Use snake_case for variables.' },
+            { label:'1student = 4892', correct:false, feedback:'Variable names cannot start with a number.' }
+          ],
+          explanation:"PEP 8: variables use snake_case — all lowercase with underscores. No hyphens, no leading digits.",
+          retry:{
+            intro:"Which of these is a valid, well-named Python variable?",
+            options:[
+              { label:'class_size = 30', correct:true },
+              { label:'class size = 30', correct:false, feedback:'Spaces are not allowed. Use an underscore: class_size.' },
+              { label:'2nd_class = 30', correct:false, feedback:"Variable names can't start with a digit." },
+              { label:'ClassSize = 30', correct:false, feedback:'PascalCase is for class names. Use snake_case: class_size.' }
+            ],
+            explanation:"No spaces, no leading digits, no hyphens — use underscores and lowercase."
+          }
+        },
+        make:{
+          prompt:'Create three variables: gpa (3.85 float), graduation_year (2026 int), school_name ("Drew Charter" string). Print all three.',
+          options:[
+            { label:'gpa = 3.85\ngraduation_year = 2026\nschool_name = "Drew Charter"\nprint(gpa)\nprint(graduation_year)\nprint(school_name)', correct:true },
+            { label:'gpa = "3.85"\ngraduation_year = 2026\nschool_name = "Drew Charter"\nprint(gpa)\nprint(graduation_year)\nprint(school_name)', correct:false, feedback:'GPA should be a float — no quotes.' },
+            { label:'gpa = 3.85\ngrad-year = 2026\nschool_name = "Drew Charter"\nprint(gpa)\nprint(grad-year)\nprint(school_name)', correct:false, feedback:'grad-year uses a hyphen — invalid. Use graduation_year.' },
+            { label:'GPA = 3.85\nGraduationYear = 2026\nSchoolName = "Drew Charter"\nprint(GPA)\nprint(GraduationYear)\nprint(SchoolName)', correct:false, feedback:'Valid Python but PascalCase is for class names. Use snake_case.' }
+          ],
+          explanation:"snake_case, correct types, descriptive names — this is professional Python.",
+          retry:{
+            intro:"One more: store favorite_number (any int), birth_city (string), honor_roll (boolean True). Print all three.",
+            options:[
+              { label:'favorite_number = 7\nbirth_city = "Atlanta"\nhonor_roll = True\nprint(favorite_number)\nprint(birth_city)\nprint(honor_roll)', correct:true },
+              { label:'favorite_number = "7"\nbirth_city = "Atlanta"\nhonor_roll = True\nprint(favorite_number)\nprint(birth_city)\nprint(honor_roll)', correct:false, feedback:'A favorite number should be an int, not a string.' },
+              { label:'favorite_number = 7\nbirth_city = "Atlanta"\nhonor_roll = "True"\nprint(favorite_number)\nprint(birth_city)\nprint(honor_roll)', correct:false, feedback:'Boolean True should not be in quotes.' },
+              { label:'favorite_number = 7\nbirth-city = "Atlanta"\nhonor_roll = True\nprint(favorite_number)\nprint(birth_city)\nprint(honor_roll)', correct:false, feedback:'birth-city uses a hyphen — invalid. Use birth_city.' }
+            ],
+            explanation:"All four types: int, str, bool — each with proper snake_case naming."
+          }
+        }
+      }
+    ]
+  }
+];
+
+const CodeBlock = ({ code }) => {
+  if (!code) return null;
+  const lines = code.split("\n");
+  return (
+    <pre style={{ background:"#0d1117", border:"1px solid #30363d", borderRadius:8, padding:"12px 14px", fontSize:13, lineHeight:1.75, overflowX:"auto", margin:"8px 0", fontFamily:"monospace", whiteSpace:"pre" }}>
+      {lines.map((ln, i) => (
+        <div key={i} style={{ color:"#e6edf3" }}>
+          <span style={{ color:"#444", marginRight:10, userSelect:"none", fontSize:11 }}>{i+1}</span>{ln}
+        </div>
+      ))}
+    </pre>
+  );
+};
+
+const PhasePill = ({ phase }) => {
+  const p = phaseInfo[phase];
+  return <span style={{ background:p.bg, color:p.color, border:`1px solid ${p.border}`, borderRadius:20, fontSize:11, padding:"3px 10px", fontWeight:500 }}>{p.label}</span>;
+};
+
+const IDEShell = ({ steps, is_error, onDone }) => {
+  const [lines, setLines] = useState([]);
+  const [running, setRunning] = useState(false);
+  const [done, setDone] = useState(false);
+  const endRef = useRef(null);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior:"smooth" }); }, [lines]);
+
+  const runCode = () => {
+    if (running || done) return;
+    setRunning(true);
+    setLines([{ type:"system", text:"Running..." }]);
+    let delay = 400;
+    steps.forEach((s, i) => {
+      setTimeout(() => {
+        setLines(prev => [...prev, { type:"exec", text:`>>> ${s.line}` }]);
+        setTimeout(() => {
+          if (s.commentary) setLines(prev => [...prev, { type:"comment", text:s.commentary }]);
+          setTimeout(() => {
+            if (s.result) setLines(prev => [...prev, { type:s.is_error?"error":"output", text:s.result }]);
+            if (i === steps.length - 1) { setDone(true); setRunning(false); }
+          }, s.result ? 300 : 0);
+        }, 280);
+      }, delay);
+      delay += s.delay;
+    });
+  };
+
+  return (
+    <div style={{ background:"#0d1117", border:"1px solid #30363d", borderRadius:10, overflow:"hidden", margin:"10px 0" }}>
+      <div style={{ background:"#161b22", borderBottom:"1px solid #30363d", padding:"8px 14px", display:"flex", alignItems:"center", gap:8 }}>
+        <div style={{ width:10, height:10, borderRadius:"50%", background:"#ff5f57" }}/>
+        <div style={{ width:10, height:10, borderRadius:"50%", background:"#febc2e" }}/>
+        <div style={{ width:10, height:10, borderRadius:"50%", background:"#28c840" }}/>
+        <span style={{ fontSize:11, color:"#8b949e", marginLeft:8 }}>Python Shell</span>
+        {running && <span style={{ fontSize:11, color:"#4ade80", marginLeft:"auto" }}>● running</span>}
+        {done && <span style={{ fontSize:11, color:is_error?"#f85149":"#4ade80", marginLeft:"auto" }}>{is_error?"● error":"● done"}</span>}
+      </div>
+      <div style={{ padding:"12px 14px", minHeight:80, maxHeight:220, overflowY:"auto" }}>
+        {lines.length === 0 && <span style={{ color:"#444", fontSize:12, fontFamily:"monospace" }}>Press Run to execute</span>}
+        {lines.map((ln, i) => (
+          <div key={i} style={{ fontFamily:"monospace", fontSize:13, lineHeight:1.65, color:
+            ln.type==="exec"?"#e6edf3":ln.type==="output"?"#4ade80":ln.type==="error"?"#f85149":ln.type==="comment"?"#555":ln.type==="system"?"#60a5fa":"#e6edf3"
+          }}>
+            {ln.type==="comment"&&<span style={{ color:"#444", marginRight:4 }}>→</span>}{ln.text}
+          </div>
+        ))}
+        <div ref={endRef}/>
+      </div>
+      {!running && !done && (
+        <div style={{ borderTop:"1px solid #30363d", padding:"10px 14px" }}>
+          <button onClick={runCode} style={{ background:"#238636", border:"none", borderRadius:6, color:"#fff", fontSize:13, padding:"7px 18px", cursor:"pointer", fontWeight:500 }}>▶ Run</button>
+        </div>
+      )}
+      {done && (
+        <div style={{ borderTop:"1px solid #30363d", padding:"10px 14px" }}>
+          <button onClick={onDone} style={{ background:"#185FA5", border:"none", borderRadius:6, color:"#fff", fontSize:13, padding:"7px 18px", cursor:"pointer", fontWeight:500 }}>Understand what happened →</button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default function App() {
+  const [cIdx, setCIdx] = useState(0);
+  const [pIdx, setPIdx] = useState(0);
+  const [phase, setPhase] = useState(null);
+  const [invQ, setInvQ] = useState(0);
+  const [chosen, setChosen] = useState(null);
+  const [correct, setCorrect] = useState(null);
+  const [feedbackText, setFeedbackText] = useState(null);
+  const [showRetry, setShowRetry] = useState(false);
+  const [retryChosen, setRetryChosen] = useState(null);
+  const [retryCorrect, setRetryCorrect] = useState(null);
+  const [retryFeedbackText, setRetryFeedbackText] = useState(null);
+  const [shellDone, setShellDone] = useState(false);
+  const [wins, setWins] = useState(0);
+  const [badges, setBadges] = useState([]);
+  const [screen, setScreen] = useState("intro");
+  const [showBadge, setShowBadge] = useState(null);
+  const [pendingAdvance, setPendingAdvance] = useState(null);
+
+  const concept = CONCEPTS[cIdx];
+  const problem = concept?.problems[pIdx];
+
+  const resetPhaseState = () => {
+    setChosen(null); setCorrect(null); setFeedbackText(null);
+    setShowRetry(false); setRetryChosen(null); setRetryCorrect(null); setRetryFeedbackText(null);
+    setShellDone(false);
+  };
+
+  useEffect(() => {
+    if (problem) { setPhase(problem.phase_start); resetPhaseState(); setInvQ(0); }
+  }, [cIdx, pIdx]);
+
+  const goNextPhase = () => {
+    resetPhaseState();
+    const i = PHASES.indexOf(phase);
+    if (i < PHASES.length - 1) setPhase(PHASES[i+1]);
+    else doCompleteProblem();
+  };
+
+  const doCompleteProblem = () => {
+    setWins(w => w+1);
+    const c = CONCEPTS[cIdx];
+    if (c.badge && !badges.includes(c.badge)) {
+      setBadges(b => [...b, c.badge]);
+      setShowBadge(c.badge);
+    } else {
+      advanceProblem();
+    }
+  };
+
+  const advanceProblem = () => {
+    const nextP = pIdx + 1;
+    if (nextP < concept.problems.length) { setPIdx(nextP); }
+    else {
+      const nextC = cIdx + 1;
+      if (nextC < CONCEPTS.length) { setCIdx(nextC); setPIdx(0); }
+      else setScreen("complete");
+    }
+  };
+
+  const handleChoice = (i, options, retryData, onCorrect) => {
+    if (chosen !== null) return;
+    setChosen(i);
+    const opt = options[i];
+    const isCorrect = typeof opt === "object" ? opt.correct : (i === options.answer);
+    const text = isCorrect
+      ? (typeof opt === "object" ? null : null)
+      : (typeof opt === "object" ? opt.feedback : retryData?.hint);
+    setCorrect(isCorrect);
+    setFeedbackText(text);
+    if (isCorrect) onCorrect();
+    else if (retryData) setShowRetry(true);
+  };
+
+  const handleRetryChoice = (i, retryData, onCorrect) => {
+    if (retryChosen !== null) return;
+    setRetryChosen(i);
+    const opt = retryData.options[i];
+    const isCorrect = opt.correct;
+    setRetryCorrect(isCorrect);
+    setRetryFeedbackText(isCorrect ? (retryData.explanation || "Correct!") : opt.feedback);
+    if (isCorrect) onCorrect();
+  };
+
+  const s = { fontFamily:"system-ui,sans-serif", color:"var(--color-text-primary)", maxWidth:480, margin:"0 auto", padding:"16px" };
+
+  if (showBadge) return (
+    <div style={{ ...s, textAlign:"center", paddingTop:40 }}>
+      <div style={{ width:72, height:72, borderRadius:"50%", background:"#E1F5EE", border:"3px solid #1D9E75", display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, margin:"0 auto 16px", color:"#0F6E56", fontWeight:500 }}>{ }</div>
+      <h2 style={{ fontSize:20, fontWeight:500, margin:"0 0 8px" }}>Badge earned!</h2>
+      <div style={{ background:"#E1F5EE", border:"1px solid #9FE1CB", borderRadius:20, padding:"8px 20px", display:"inline-block", marginBottom:16 }}>
+        <span style={{ color:"#085041", fontWeight:500 }}>{showBadge}</span>
+      </div>
+      <p style={{ color:"var(--color-text-secondary)", fontSize:14, marginBottom:24, lineHeight:1.6 }}>You've demonstrated mastery. Keep going!</p>
+      <button onClick={() => { setShowBadge(null); advanceProblem(); }} style={{ padding:"12px 28px", borderRadius:8, background:"#1D9E75", color:"#fff", border:"none", fontSize:15, fontWeight:500, cursor:"pointer" }}>Continue →</button>
+    </div>
+  );
+
+  if (screen === "complete") return (
+    <div style={{ ...s, textAlign:"center", paddingTop:32 }}>
+      <div style={{ fontSize:36, marginBottom:12 }}>★</div>
+      <h2 style={{ fontSize:20, fontWeight:500, margin:"0 0 8px" }}>Unit 2 complete!</h2>
+      <p style={{ color:"var(--color-text-secondary)", fontSize:14, marginBottom:20 }}>You've worked through all Variable & Data Type concepts.</p>
+      <div style={{ background:"var(--color-background-secondary)", borderRadius:12, padding:"14px", marginBottom:20 }}>
+        <div style={{ fontSize:12, color:"var(--color-text-secondary)", marginBottom:4 }}>Total wins</div>
+        <div style={{ fontSize:28, fontWeight:500 }}>{wins}</div>
+      </div>
+      {badges.length > 0 && <div style={{ marginBottom:20 }}>
+        {badges.map(b => <div key={b} style={{ background:"#E1F5EE", border:"1px solid #9FE1CB", borderRadius:20, padding:"6px 16px", color:"#085041", fontSize:13, fontWeight:500, display:"inline-block" }}>{b}</div>)}
+      </div>}
+      <button onClick={() => { setCIdx(0); setPIdx(0); setWins(0); setBadges([]); setScreen("intro"); resetPhaseState(); }} style={{ padding:"12px 28px", borderRadius:8, background:"#185FA5", color:"#fff", border:"none", fontSize:14, cursor:"pointer" }}>Restart</button>
+    </div>
+  );
+
+  if (screen === "intro") return (
+    <div style={s}>
+      <div style={{ textAlign:"center", marginBottom:24 }}>
+        <div style={{ background:"#EEEDFE", border:"1px solid #AFA9EC", borderRadius:12, padding:"8px 16px", display:"inline-block", marginBottom:12 }}>
+          <span style={{ color:"#3C3489", fontWeight:500, fontSize:12 }}>Unit 2 — Variables & Data Types</span>
+        </div>
+        <h1 style={{ fontSize:21, fontWeight:500, margin:"0 0 8px" }}>PRIMM Python Tutor</h1>
+        <p style={{ color:"var(--color-text-secondary)", fontSize:14, lineHeight:1.65, margin:0 }}>Learn by predicting, running, investigating, modifying, and making — not just reading.</p>
+      </div>
+      {Object.entries(phaseInfo).map(([key, p]) => (
+        <div key={key} style={{ display:"flex", gap:12, padding:"9px 0", borderBottom:"0.5px solid var(--color-border-tertiary)", alignItems:"flex-start" }}>
+          <div style={{ background:p.bg, border:`1px solid ${p.border}`, borderRadius:8, padding:"3px 10px", fontSize:11, color:p.color, fontWeight:500, whiteSpace:"nowrap", marginTop:2 }}>{p.label}</div>
+          <p style={{ color:"var(--color-text-secondary)", fontSize:13, lineHeight:1.6, margin:0 }}>
+            {{ predict:"Before running — predict what will happen.", run:"Step through the code in a shell and see real output.", investigate:"Answer questions to understand how and why it works.", modify:"Change existing code to produce a new result.", make:"Write your own code from scratch." }[key]}
+          </p>
+        </div>
+      ))}
+      <button onClick={() => setScreen("learn")} style={{ width:"100%", marginTop:24, padding:"13px", borderRadius:8, background:"#534AB7", color:"#fff", border:"none", fontSize:15, fontWeight:500, cursor:"pointer" }}>Start learning →</button>
+    </div>
+  );
+
+  if (!problem) return null;
+
+  const totalP = CONCEPTS.reduce((a,c)=>a+c.problems.length,0);
+  const doneP = CONCEPTS.slice(0,cIdx).reduce((a,c)=>a+c.problems.length,0)+pIdx;
+  const prog = Math.round((doneP/totalP)*100);
+
+  const Feedback = ({ isCorrect, text, explanation }) => (
+    <div style={{ marginTop:10, background:isCorrect?"#E1F5EE":"var(--color-background-danger)", border:`1px solid ${isCorrect?"#1D9E75":"var(--color-border-danger)"}`, borderRadius:8, padding:"12px 14px" }}>
+      <p style={{ color:isCorrect?"#085041":"var(--color-text-danger)", fontSize:13, fontWeight:500, margin:"0 0 4px" }}>{isCorrect?"Correct!":"Not quite —"}</p>
+      {text && <p style={{ color:isCorrect?"#0F6E56":"var(--color-text-danger)", fontSize:13, lineHeight:1.65, margin:0 }}>{text}</p>}
+      {isCorrect && explanation && <p style={{ color:"#0F6E56", fontSize:13, lineHeight:1.65, margin:"6px 0 0" }}>{explanation}</p>}
+    </div>
+  );
+
+  const RetryBlock = ({ retryData, onCorrect }) => {
+    if (!retryData) return null;
+    const rawOpts = retryData.options || [];
+    if (rawOpts.length === 0) return null;
+    const opts = rawOpts.map((o, i) =>
+      typeof o === "object" ? o : { label: o, correct: i === retryData.answer }
+    );
+    return (
+      <div style={{ marginTop:14, background:"var(--color-background-secondary)", border:"0.5px solid var(--color-border-tertiary)", borderRadius:10, padding:"14px" }}>
+        <p style={{ fontSize:11, color:"var(--color-text-tertiary)", marginBottom:6, fontWeight:500, textTransform:"uppercase", letterSpacing:"0.05em" }}>Similar example</p>
+        {retryData.intro && <p style={{ fontSize:13, color:"var(--color-text-primary)", lineHeight:1.6, margin:"0 0 8px" }}>{retryData.intro}</p>}
+        {retryData.code && <CodeBlock code={retryData.code}/>}
+        {retryData.question && <p style={{ fontSize:13, color:"var(--color-text-primary)", lineHeight:1.6, margin:"8px 0 10px" }}>{retryData.question}</p>}
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+          {opts.map((opt, i) => {
+            let bg="var(--color-background-primary)", border="var(--color-border-secondary)", color="var(--color-text-primary)";
+            if (retryChosen !== null) {
+              if (opt.correct && i===retryChosen)  { bg="#E1F5EE"; border="#1D9E75"; color="#085041"; }
+              else if (!opt.correct && i===retryChosen) { bg="var(--color-background-danger)"; border="var(--color-border-danger)"; color="var(--color-text-danger)"; }
+              else if (opt.correct) { bg="#E1F5EE"; border="#1D9E75"; color="#085041"; }
+              else { color="var(--color-text-tertiary)"; }
+            }
+            return (
+              <button key={i} onClick={() => handleRetryChoice(i, retryData, onCorrect)}
+                style={{ background:bg, border:`1px solid ${border}`, borderRadius:8, padding:"10px 14px", color, fontSize:12, textAlign:"left", cursor:retryChosen===null?"pointer":"default", fontFamily:"monospace", lineHeight:1.65 }}>
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+        {retryChosen !== null && (
+          <div style={{ marginTop:10, background:retryCorrect?"#E1F5EE":"var(--color-background-warning)", border:`1px solid ${retryCorrect?"#1D9E75":"var(--color-border-warning)"}`, borderRadius:8, padding:"12px" }}>
+            <p style={{ color:retryCorrect?"#085041":"var(--color-text-warning)", fontSize:13, fontWeight:500, margin:"0 0 4px" }}>{retryCorrect?"Correct!":"Not quite —"}</p>
+            <p style={{ color:retryCorrect?"#0F6E56":"var(--color-text-warning)", fontSize:13, lineHeight:1.65, margin:0 }}>{retryFeedbackText}</p>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const ChoiceButtons = ({ options, onChoose }) => (
+    <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+      {options.map((opt, i) => {
+        const label = typeof opt==="string" ? opt : opt.label;
+        let bg="var(--color-background-primary)", border="var(--color-border-secondary)", col="var(--color-text-primary)";
+        if (chosen !== null) {
+          const isC = typeof opt==="object" ? opt.correct : (i === options.answer);
+          if (isC && i===chosen)  { bg="#E1F5EE"; border="#1D9E75"; col="#085041"; }
+          else if (!isC && i===chosen) { bg="var(--color-background-danger)"; border="var(--color-border-danger)"; col="var(--color-text-danger)"; }
+          else if (isC) { bg="#E1F5EE"; border="#1D9E75"; col="#085041"; }
+          else { col="var(--color-text-tertiary)"; }
+        }
+        return (
+          <button key={i} onClick={() => onChoose(i)}
+            style={{ background:bg, border:`1px solid ${border}`, borderRadius:8, padding:"10px 14px", color:col, fontSize:12, textAlign:"left", cursor:chosen===null?"pointer":"default", fontFamily:"monospace", lineHeight:1.65 }}>
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const ContinueBtn = ({ label, onClick, color="#185FA5" }) => (
+    <button onClick={onClick} style={{ marginTop:10, width:"100%", padding:"12px", borderRadius:8, background:color, color:"#fff", border:"none", fontSize:14, fontWeight:500, cursor:"pointer" }}>{label}</button>
+  );
+
+  return (
+    <div style={s}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6 }}>
+        <span style={{ fontSize:11, color:"var(--color-text-secondary)" }}>{concept.title}</span>
+        <span style={{ fontSize:11, color:"var(--color-text-secondary)" }}>{wins} wins{badges.length>0?` · ${badges.length} badge`:""}</span>
+      </div>
+      <div style={{ height:4, background:"var(--color-background-secondary)", borderRadius:2, marginBottom:12, overflow:"hidden" }}>
+        <div style={{ height:"100%", width:`${prog}%`, background:"#534AB7", borderRadius:2, transition:"width 0.4s" }}/>
+      </div>
+      <div style={{ marginBottom:12 }}><PhasePill phase={phase}/></div>
+
+      <div style={{ background:"var(--color-background-primary)", border:"0.5px solid var(--color-border-tertiary)", borderRadius:12, padding:"12px 14px", marginBottom:14 }}>
+        <div style={{ fontSize:11, color:"var(--color-text-tertiary)", marginBottom:4 }}>Code</div>
+        <CodeBlock code={problem.code}/>
+      </div>
+
+      {phase==="predict" && (() => {
+        const pd = problem.predict;
+        const opts = pd.options.map((o,i)=>({ label:o, correct:i===pd.answer }));
+        const onCorrect = () => {};
+        return (
+          <div>
+            <p style={{ fontSize:14, lineHeight:1.65, marginBottom:12 }}>{pd.question}</p>
+            <ChoiceButtons options={opts} onChoose={(i)=>handleChoice(i,opts,pd.retry,onCorrect)}/>
+            {chosen!==null && <Feedback isCorrect={correct} text={correct?"Great prediction! Let's confirm by running the code.":feedbackText||pd.hint}/>}
+            {!correct && showRetry && <RetryBlock retryData={pd.retry} onCorrect={()=>{}}/>}
+            {(correct || retryCorrect) && <ContinueBtn label="Run the code →" onClick={goNextPhase} color="#534AB7"/>}
+          </div>
+        );
+      })()}
+
+      {phase==="run" && (() => {
+        const run = problem.run;
+        return (
+          <div>
+            <p style={{ fontSize:13, color:"var(--color-text-secondary)", marginBottom:6 }}>Step through each line and watch what happens in the shell.</p>
+            <IDEShell steps={run.steps} is_error={run.is_error} onDone={()=>setShellDone(true)}/>
+            {shellDone && (
+              <div>
+                <div style={{ background:run.is_error?"var(--color-background-danger)":"#E6F1FB", border:`1px solid ${run.is_error?"var(--color-border-danger)":"#85B7EB"}`, borderRadius:8, padding:"12px 14px", marginBottom:10 }}>
+                  <p style={{ color:run.is_error?"var(--color-text-danger)":"#0C447C", fontSize:13, lineHeight:1.7, margin:0 }}>{run.explanation}</p>
+                </div>
+                <ContinueBtn label="Investigate →" onClick={goNextPhase}/>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {phase==="investigate" && (() => {
+        const q = problem.investigate.questions[invQ];
+        const opts = q.options.map((o,i)=>({ label:o, correct:i===q.answer }));
+        const isLast = invQ+1 >= problem.investigate.questions.length;
+        const onCorrect = () => {};
+        const doAdvance = () => {
+          if (!isLast) { setInvQ(v=>v+1); resetPhaseState(); }
+          else { setWins(w=>w+1); goNextPhase(); }
+        };
+        return (
+          <div>
+            <div style={{ display:"flex", justifyContent:"space-between", marginBottom:10 }}>
+              <p style={{ fontSize:14, lineHeight:1.6, margin:0, flex:1 }}>{q.q}</p>
+              <span style={{ fontSize:11, color:"var(--color-text-tertiary)", marginLeft:8, whiteSpace:"nowrap" }}>{invQ+1}/{problem.investigate.questions.length}</span>
+            </div>
+            <ChoiceButtons options={opts} onChoose={(i)=>handleChoice(i,opts,q.retry,onCorrect)}/>
+            {chosen!==null && <Feedback isCorrect={correct} text={correct?"Correct!":feedbackText||q.hint}/>}
+            {!correct && showRetry && (
+              <RetryBlock retryData={q.retry} onCorrect={()=>{
+                setRetryCorrect(true);
+              }}/>
+            )}
+            {correct && <ContinueBtn label={isLast?"Modify the code →":"Next question →"} onClick={doAdvance}/>}
+            {!correct && retryCorrect && <ContinueBtn label={isLast?"Modify the code →":"Next question →"} onClick={doAdvance}/>}
+          </div>
+        );
+      })()}
+
+      {(phase==="modify"||phase==="make") && (() => {
+        const pd = phase==="modify" ? problem.modify : problem.make;
+        if (!pd) return null;
+        const isLastPhase = phase==="make";
+        const isLastProblem = pIdx+1>=concept.problems.length && cIdx+1>=CONCEPTS.length;
+        const nextLabel = isLastPhase ? (isLastProblem?"Complete unit!":"Next challenge →") : "Make your own →";
+        const btnColor = isLastPhase ? "#993C1D" : "#854F0B";
+        const doAdvance = () => { isLastPhase ? doCompleteProblem() : goNextPhase(); };
+        return (
+          <div>
+            <p style={{ fontSize:14, lineHeight:1.65, marginBottom:12 }}>{pd.prompt}</p>
+            <ChoiceButtons options={pd.options} onChoose={(i)=>handleChoice(i,pd.options,pd.retry,()=>{})}/>
+            {chosen!==null && <Feedback isCorrect={correct} text={correct?null:feedbackText} explanation={correct?pd.explanation:null}/>}
+            {!correct && showRetry && (
+              <RetryBlock retryData={pd.retry} onCorrect={()=>{
+                setRetryCorrect(true);
+              }}/>
+            )}
+            {correct && <ContinueBtn label={nextLabel} onClick={doAdvance} color={btnColor}/>}
+            {!correct && retryCorrect && <ContinueBtn label={nextLabel} onClick={doAdvance} color={btnColor}/>}
+          </div>
+        );
+      })()}
+    </div>
+  );
+}
+    
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
+```
+
